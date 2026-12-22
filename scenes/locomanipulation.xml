@@ -1,0 +1,20 @@
+<mujoco model="locomanipulation">
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+  <statistic center=".25 .25 .45" extent="1.65"/>
+  <visual>
+    <headlight ambient=".45 .45 .45" diffuse=".55 .55 .55" specular="0 0 0"/>
+    <global azimuth="-65" elevation="-25" offwidth="1280" offheight="720"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1=".28 .36 .45" rgb2=".08 .11 .15" width="256" height="1536"/>
+    <texture type="2d" name="grid" builtin="checker" rgb1=".22 .27 .32" rgb2=".17 .21 .25"
+             width="256" height="256"/>
+    <material name="floor" texture="grid" texrepeat="2 2" texuniform="true"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 2" dir=".2 .2 -1"/>
+    <geom name="ground" type="plane" size="3 3 .01" material="floor"/>
+  </worldbody>
+  <actuator/>
+</mujoco>

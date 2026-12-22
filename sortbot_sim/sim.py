@@ -26,10 +26,10 @@ BASE_MAX_LEAD = np.array([0.05, 0.05, 0.10])
 
 
 class SortingSim:
-    def __init__(self, scene_path=SCENE_PATH):
+    def __init__(self, scene_path=SCENE_PATH, *, model=None):
         # MjModel: неизменяемое описание мира (тела, массы, приводы).
         # MjData: изменяемое состояние (время, координаты, скорости, силы).
-        self.model = mujoco.MjModel.from_xml_path(str(scene_path))
+        self.model = model if model is not None else mujoco.MjModel.from_xml_path(str(scene_path))
         self.data = mujoco.MjData(self.model)
 
         m = self.model

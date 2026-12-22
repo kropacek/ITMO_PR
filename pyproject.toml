@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [tool.setuptools]
-packages = ["sortbot_motion", "sortbot_sim", "sortbot_task", "sortbot_vision"]
+packages = ["sortbot_motion", "sortbot_sim", "sortbot_sim.scenarios", "sortbot_task", "sortbot_vision"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
