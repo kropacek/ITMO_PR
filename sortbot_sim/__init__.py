@@ -1,8 +1,11 @@
 import os
+import sys
 
-# Камера симулятора рендерит без окна через EGL. MuJoCo читает эту переменную в момент
-# своего импорта, поэтому она задаётся здесь, до первого "import mujoco".
-os.environ.setdefault("MUJOCO_GL", "egl")
+# MuJoCo выбирает графический контекст при импорте. Явный выбор пользователя сохраняем.
+if sys.platform == "darwin":
+    os.environ.setdefault("MUJOCO_GL", "cgl")
+elif sys.platform.startswith("linux"):
+    os.environ.setdefault("MUJOCO_GL", "egl")
 
 from sortbot_sim.sim import SortingSim
 

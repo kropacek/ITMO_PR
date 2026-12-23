@@ -3,6 +3,9 @@
 from sortbot_sim import SortingSim
 from sortbot_sim.window import PAD, Window
 
+from contextlib import nullcontext
+from unittest.mock import Mock
+
 import mujoco
 import pytest
 
@@ -59,3 +62,28 @@ def test_views_shrink_to_fit_a_low_window(window):
 
 def test_views_are_hidden_in_a_tiny_window(window):
     assert show(window, 100, 100) == []
+
+
+def test_tracking_and_closing_native_macos_viewer(monkeypatch):
+    import sortbot_sim.window as module
+
+    sim = SortingSim()
+    viewer = Mock(cam=mujoco.MjvCamera())
+    viewer.lock.return_value = nullcontext()
+    viewer.is_running.return_value = True
+    monkeypatch.setattr(mujoco.viewer, "launch_passive", lambda *args, **kwargs: viewer)
+    monkeypatch.setattr(module, "sys", Mock(platform="darwin"))
+    native_thread = Mock()
+    monkeypatch.setattr(module, "threading", Mock(enumerate=Mock(side_effect=[[], [native_thread]])))
+    window = Window(sim)
+    window.follow_base()
+    sim.data.qpos[sim.base_qadr[0]] = .32
+    window.on_step()
+    assert viewer.cam.lookat[0] == pytest.approx(.32)
+    viewer.is_running.side_effect = [True, False]
+    window.hold_open(paused=True)
+    assert sim.time == 0
+    window.close()
+    window.close()
+    native_thread.join.assert_not_called()
+    viewer.close.assert_called_once()

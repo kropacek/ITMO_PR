@@ -1,5 +1,6 @@
 """Carry a free ball on a wrist-mounted tray over a variable grade"""
 
+from functools import partial
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -10,11 +11,11 @@ from .base import HOME, LANE, Scenario, box, numbers, wait
 RADIUS = .012
 OFFSET = .065
 DROP = .058
+GRADE = .055
 
 
-def add_road(scene, robot):
+def add_road(scene, robot, grade=GRADE):
     """Constrain base height and pitch to the parabolic road profile"""
-    grade = .055
     base = robot.find(".//body[@name='base_link']")
     constraints = robot.find("equality")
     for name, kind, axis, coefficients in (
@@ -50,8 +51,8 @@ def add_road(scene, robot):
         )
 
 
-def build(scene, robot):
-    add_road(scene, robot)
+def build(scene, robot, *, grade=GRADE, start_xy=(0., 0.)):
+    add_road(scene, robot, grade)
     wrist = robot.find(".//body[@name='bracelet_link']")
     pinch = np.fromstring(wrist.find("site[@name='pinch_site']").get("pos"), sep=" ")
     tray = ET.SubElement(
@@ -71,7 +72,7 @@ def build(scene, robot):
         scene.find("worldbody"),
         "body",
         name="ball",
-        pos=numbers([OFFSET, LANE, HOME - DROP + RADIUS])
+        pos=numbers([OFFSET + start_xy[0], LANE + start_xy[1], HOME - DROP + RADIUS])
     )
     ET.SubElement(ball, "freejoint")
     ET.SubElement(
@@ -99,5 +100,7 @@ def estimate(frame, transform):
     return estimate_ball(frame, transform, DROP - RADIUS)
 
 
-def create_scenario():
-    return Scenario("Ball on tray", "ball", build, demo, estimate)
+def create_scenario(*, grade=GRADE, start_xy=(0., 0.)):
+    """Start offset in metres along world X and Y, grade in inverse metres."""
+    builder = partial(build, grade=grade, start_xy=start_xy)
+    return Scenario("Ball on tray", "ball", builder, demo, estimate)

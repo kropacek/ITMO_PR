@@ -30,8 +30,11 @@ class Window:
         threads_before = set(threading.enumerate())
         self.viewer = None if headless else mujoco.viewer.launch_passive(
             sim.model, sim.data, key_callback=key_callback)
-        # Окно рисуется в отдельном потоке. Запоминаем его, чтобы при закрытии дождаться конца.
-        self.viewer_threads = [t for t in threading.enumerate() if t not in threads_before]
+        # На macOS окном управляет главный поток mjpython. Python не может вызвать
+        # join для этого нативного потока. На Linux MuJoCo создаёт обычный Thread.
+        self.viewer_threads = []
+        if self.viewer is not None and sys.platform != "darwin":
+            self.viewer_threads = [t for t in threading.enumerate() if t not in threads_before]
         self.wall_start = time.time() - sim.data.time
         self.close_first = []
         self.next_sync_time = 0.0
@@ -40,6 +43,18 @@ class Window:
         self.view_depth_range = (0.0, 1.0)
         self.view_fraction = 0.0
         self.next_view_time = 0.0
+        self.follow_x = None
+
+    def follow_base(self):
+        """На длинном конвейере перемещать обзор вместе с базой, сохраняя ручной поворот."""
+        if self.viewer is not None:
+            self.follow_x = self.sim.base_pose[0]
+            with self.viewer.lock():
+                cam = self.viewer.cam
+                cam.lookat[:] = [self.follow_x, .25, .48]
+                cam.azimuth = -125
+                cam.elevation = -22
+                cam.distance = 1.8
 
     def show_camera(self, name="robot/wrist", sensor=D435, fraction=0.45, rate=10.0, max_depth=2.0,
                     render_width=900):
@@ -81,6 +96,11 @@ class Window:
         if not self.viewer.is_running():  # пользователь закрыл окно
             self.close()
             sys.exit(0)
+        if self.follow_x is not None:
+            x = self.sim.base_pose[0]
+            with self.viewer.lock():
+                self.viewer.cam.lookat[0] += x - self.follow_x
+            self.follow_x = x
         self._update_camera_view()
         self.viewer.sync()
 
@@ -134,14 +154,18 @@ class Window:
         self.view_period = max(self.view_min_period, 2.0 * (time.time() - started))
         self.next_view_time = now + self.view_period
 
-    def hold_open(self):
-        """Продолжать симуляцию, пока окно не закроют."""
+    def hold_open(self, *, paused=False):
+        """После опыта с обратной связью можно остановить физику на последнем кадре."""
         if self.viewer is None:
             return
         print("Закройте окно, чтобы выйти")
         while self.viewer.is_running():
-            self.sim.step()
-            self.on_step()
+            if paused:
+                self.viewer.sync()
+                time.sleep(SYNC_PERIOD)
+            else:
+                self.sim.step()
+                self.on_step()
 
     def close(self):
         for item in self.close_first:
@@ -149,6 +173,7 @@ class Window:
         self.close_first = []
         if self.viewer is not None:
             self.viewer.close()
+            self.viewer = None
             # Без ожидания программа иногда зависает на выходе: поток окна ещё рисует,
             # а графическая библиотека уже сворачивается.
             for thread in self.viewer_threads:

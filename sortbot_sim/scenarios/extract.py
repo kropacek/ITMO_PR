@@ -20,6 +20,8 @@ class Conveyor:
     mass: float = .024
     # Distance between adjacent marker centers in meters
     marker_size: float = .012
+    # Carriage floor mass in kilograms, excluding the walls and the part
+    carriage_mass: float = .4
 
     def set_running(self, data, enabled):
         """Set the carriage speed or stop the drive"""
@@ -54,7 +56,8 @@ def add_conveyor(root, config):
 
     # Leave the specified clearance on all four sides of the part
     grey = ".32 .4 .48"
-    box(bed, [0, 0, -.005], [.045, .045, .005], grey, mass=".4")
+    box(bed, [0, 0, -.005], [.045, .045, .005], grey,
+        mass=str(config.carriage_mass), name="socket_floor")
     half_width = .009 + config.clearance
     half_length = .016 + config.clearance
     half_depth = config.depth / 2

@@ -62,15 +62,21 @@ class SimCamera:
         self.renderer = mujoco.Renderer(sim.model, height=sensor.height, width=sensor.width)
         self.rng = np.random.default_rng(seed)
 
-    def capture(self):
-        """Снять кадр: цвет, глубина и поза камеры в мире на этот момент."""
+    def capture(self, *, with_depth=True):
+        """Для RGB-наведения можно пропустить рендер глубины. Ноль означает нет данных."""
         data = self.sim.data
         self.renderer.update_scene(data, camera=self.camera_id)
         rgb = self.renderer.render().copy()
-        self.renderer.enable_depth_rendering()
-        depth = self.renderer.render().copy()
-        self.renderer.disable_depth_rendering()
-        rgb, depth = self._apply_sensor(rgb, depth)
+        if with_depth:
+            self.renderer.enable_depth_rendering()
+            try:
+                depth = self.renderer.render().copy()
+            finally:
+                self.renderer.disable_depth_rendering()
+            depth = self._apply_depth_sensor(depth)
+        else:
+            depth = np.zeros(rgb.shape[:2], dtype=np.float32)
+        rgb = self._apply_rgb_noise(rgb)
         return RgbdFrame(rgb, depth, self.intrinsics, self.pose(), stamp=data.time)
 
     def pose(self):
@@ -81,7 +87,7 @@ class SimCamera:
         world_from_camera[:3, 3] = data.cam_xpos[self.camera_id]
         return world_from_camera
 
-    def _apply_sensor(self, rgb, depth):
+    def _apply_depth_sensor(self, depth):
         """Испортить идеальный кадр так, как это делает настоящий сенсор."""
         s = self.sensor
         missing = (depth < s.min_depth) | (depth > s.max_depth)
@@ -103,14 +109,17 @@ class SimCamera:
 
         depth = depth.astype(np.float32)
         depth[missing] = 0.0  # так RealSense отмечает пиксели без глубины
+        return depth
 
+    def _apply_rgb_noise(self, rgb):
+        s = self.sensor
         if s.rgb_noise > 0:
             # Шум считает OpenCV: это в несколько раз быстрее, чем numpy на полном кадре.
             cv2.setRNGSeed(int(self.rng.integers(2**31 - 1)))
             noise = np.empty(rgb.shape, np.int16)
             cv2.randn(noise, 0.0, s.rgb_noise)
             rgb = cv2.add(rgb, noise, dtype=cv2.CV_8U)
-        return rgb, depth
+        return rgb
 
     def close(self):
         self.renderer.close()
