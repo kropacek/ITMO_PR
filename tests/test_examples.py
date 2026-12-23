@@ -18,6 +18,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
     "07_pick_by_vision.py --headless --color red",
     "07_pick_by_vision.py --headless --color blue",
     "08_sort_all.py --headless",
+    "13_push_incline.py --mode compare --headless",
 ])
 def test_example_runs(command):
     script, *args = command.split()

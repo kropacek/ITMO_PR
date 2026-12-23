@@ -10,10 +10,15 @@
   * левая панель, раздел Simulation: пауза, сброс, выбор ключевого кадра (Key);
   * клавиши [ и ] переключают камеры, в том числе камеры на самом роботе.
 """
+import argparse
+
 import mujoco
 import mujoco.viewer
 
 from sortbot_sim import SortingSim
+from sortbot_sim.sim import SCENE_PATH
 
-sim = SortingSim()
+parser = argparse.ArgumentParser()
+parser.add_argument("--scene", default=SCENE_PATH, help="Путь к XML-файлу сцены MuJoCo")
+sim = SortingSim(scene_path=parser.parse_args().scene)
 mujoco.viewer.launch(sim.model, sim.data)
