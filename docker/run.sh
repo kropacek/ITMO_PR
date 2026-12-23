@@ -2,6 +2,7 @@
 # Запуск проекта в контейнере с ROS 2 Jazzy.
 #
 #   docker/run.sh                    запустить сортировку: мост с MuJoCo, зрение, логика
+#   docker/run.sh --rebuild          пересобрать без кеша и запустить сортировку
 #   docker/run.sh bash               открыть терминал в контейнере
 #   docker/run.sh ros2 topic list    выполнить любую команду ROS 2
 #
@@ -10,8 +11,12 @@ set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE=sortbot-ros:jazzy
 
-# Образ собирается при первом запуске (несколько минут) и после правки Dockerfile.
-docker build -q -t "$IMAGE" "$REPO/docker" > /dev/null
+if [[ ${1:-} == --rebuild ]]; then
+    shift
+    docker build --progress=plain --no-cache -t "$IMAGE" "$REPO/docker"
+elif ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    docker build --progress=plain -t "$IMAGE" "$REPO/docker"
+fi
 
 if [ $# -eq 0 ]; then
     set -- ros2 launch sortbot_ros sorting.launch.py
